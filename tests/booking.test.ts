@@ -64,9 +64,9 @@ test('calendar invite', () => {
 test('map location: coordinates or place name', async () => {
   const { mapEmbedUrl, mapLinkUrl, parseMapLocation } = await import('../src/lib/maps');
   assert.deepEqual(parseMapLocation(' -8.8941, 116.2789 '), { query: '-8.8941,116.2789', isCoordinates: true });
-  assert.deepEqual(parseMapLocation('Kenara Homestay, Kuta, Lombok'), { query: 'Kenara Homestay, Kuta, Lombok', isCoordinates: false });
+  assert.deepEqual(parseMapLocation('Zenara Lombok, Kuta'), { query: 'Zenara Lombok, Kuta', isCoordinates: false });
   assert.equal(parseMapLocation('').query, '-8.887294,116.278546');
   assert.equal(parseMapLocation('95, 200').isCoordinates, false);
   assert.equal(mapEmbedUrl('-8.89,116.27'), 'https://maps.google.com/maps?q=-8.89%2C116.27&z=17&output=embed');
-  assert.equal(mapLinkUrl('Kenara Homestay, Kuta, Lombok'), 'https://www.google.com/maps/search/?api=1&query=Kenara%20Homestay%2C%20Kuta%2C%20Lombok');
+  assert.equal(mapLinkUrl('Zenara Lombok, Kuta'), 'https://www.google.com/maps/search/?api=1&query=Zenara%20Lombok%2C%20Kuta');
 });

@@ -153,7 +153,7 @@ export default async function HomePage() {
             Pujut, Kab. Lombok Tengah,
             <br />
             Nusa Tenggara Barat, Indonesia 83573
-            <span className="footer__landmark">Next to Kenara Homestay</span>
+            <span className="footer__landmark">Next to Zenara Lombok</span>
             <a href={mapLinkUrl(mapLocation)} className="footer__directions" target="_blank" rel="noopener noreferrer">
               Open in Google Maps
             </a>
@@ -161,7 +161,7 @@ export default async function HomePage() {
           <div className="footer__map">
             <iframe
               src={mapEmbedUrl(mapLocation)}
-              title="Map: The Doctors – Elizabeth Medical Centre, next to Kenara Homestay in Kuta, Lombok"
+              title="Map: The Doctors – Elizabeth Medical Centre, next to Zenara Lombok in Kuta"
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               allowFullScreen

@@ -53,7 +53,7 @@ export default async function ManageBookingPage({ params, searchParams }: { para
               {where}
               {appt.kind === 'clinic' || appt.kind === 'walk_in' ? (
                 <span className="mt-1 block">
-                  Next to Kenara Homestay ·{' '}
+                  Next to Zenara Lombok ·{' '}
                   <a href={mapLinkUrl(settings.map_location)} target="_blank" rel="noopener noreferrer" className="text-teal underline">Open in Google Maps</a>
                 </span>
               ) : null}

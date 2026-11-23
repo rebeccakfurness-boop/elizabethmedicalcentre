@@ -106,7 +106,7 @@ function appointmentDetails(a: Appointment, clinic: { address: string; phone: st
       return {
         where: `The Doctors – Elizabeth Medical Centre, ${clinic.address}`,
         html: `<p><strong>${escape(when)}</strong> at the clinic.<br>${escape(clinic.address)}<br>
-          Next to Kenara Homestay · <a href="${mapLinkUrl(clinic.map_location)}">Open in Google Maps</a></p>
+          Next to Zenara Lombok · <a href="${mapLinkUrl(clinic.map_location)}">Open in Google Maps</a></p>
           <p>Please bring your passport or ID, your travel insurance details, and any medicines you take.</p>`,
       };
     case 'home_visit':

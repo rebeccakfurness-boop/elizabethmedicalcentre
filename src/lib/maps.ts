@@ -1,7 +1,7 @@
 // Google Maps links for the clinic's location, from Clinic settings → Map location.
 // The location is either "lat, lng" coordinates (an exact pin) or a place name Google can find.
 
-/** The clinic's entrance on Jl. Raya Kuta, next to Kenara Homestay. */
+/** The clinic's entrance on Jl. Raya Kuta, next to Zenara Lombok. */
 export const DEFAULT_MAP_LOCATION = '-8.887294, 116.278546';
 
 const COORDS = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;

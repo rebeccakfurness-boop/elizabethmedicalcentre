@@ -784,7 +784,7 @@ CREATE TABLE IF NOT EXISTS appointment_events (
 UPDATE clinic_settings SET address = 'Jl. Raya Kuta, Baturiti, Dusan Kuta, Pujut, Kab. Lombok Tengah, Nusa Tenggara Barat, Indonesia 83573' WHERE id = 1 AND address = 'Ashtari Estate, Raya Ke, Prabu, Jl. Mawun, Kuta, Kec. Pujut, Kuta Lombok, Nusa Tenggara Bar. 83573';
 
 -- ---------- Map pin (schema v7) ----------
--- "lat, lng" for an exact pin, or a place name Google Maps can find. The clinic is next to Kenara Homestay.
+-- "lat, lng" for an exact pin, or a place name Google Maps can find. The clinic is next to Zenara Lombok.
 ALTER TABLE clinic_settings ADD COLUMN IF NOT EXISTS map_location TEXT NOT NULL DEFAULT 'Kenara Homestay, Kuta, Lombok';
 
 -- ---------- Exact map pin (schema v8) ----------
