@@ -6,7 +6,7 @@ import { can, CLINICAL_ROLE_LABELS, type ClinicalRole, type Role } from '@/lib/a
 import { sql } from '@/lib/db';
 import { errorMessage, num, str } from '@/lib/form';
 import { audit, requirePermission } from '@/lib/session';
-import { createUser, resetUserPassword } from '@/lib/users';
+import { createUser, resetUserPassword, updateUserIdentity } from '@/lib/users';
 
 const STAFF_ROLE_OPTIONS: Role[] = ['staff', 'admin', 'super_admin'];
 
@@ -42,7 +42,7 @@ export async function createStaffAccount(_prev: FormState, fd: FormData): Promis
 async function loadTarget(fd: FormData) {
   const id = num(fd, 'user_id');
   if (!id) return null;
-  return (await sql<{ id: number; role: Role }>`SELECT id, role FROM users WHERE id = ${id}`)[0] ?? null;
+  return (await sql<{ id: number; role: Role; is_active: boolean }>`SELECT id, role, is_active FROM users WHERE id = ${id}`)[0] ?? null;
 }
 
 export async function resetStaffPassword(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -59,8 +59,9 @@ export async function updateStaffAccount(_prev: FormState, fd: FormData): Promis
   const user = await requirePermission('manageStaffAccounts');
   const target = await loadTarget(fd);
   const role = str(fd, 'role') as Role;
-  const active = str(fd, 'is_active') === 'true';
   if (!target || target.role === 'patient') return { error: 'Account not found.' };
+  // Status has its own button now; keep it unless this form sends it.
+  const active = fd.has('is_active') ? str(fd, 'is_active') === 'true' : target.is_active;
   if (!STAFF_ROLE_OPTIONS.includes(role)) return { error: 'Choose a role.' };
   if (!mayManage(user.role, target.role) || !mayManage(user.role, role)) return { error: 'You can’t give or change that role.' };
   if (target.id === user.id && (!active || role !== user.role)) return { error: 'You can’t demote or deactivate your own account.' };
@@ -86,4 +87,38 @@ export async function setClinicalRole(_prev: FormState, fd: FormData): Promise<F
   await audit(user.id, 'set_clinical_role', 'user', target.id, clinicalRole ?? 'none');
   revalidatePath('/dashboard/staff');
   return { ok: 'Clinical access saved.' };
+}
+
+/** Name and sign-in email. Anyone who can manage the account can change them, and you can always change your own. */
+export async function updateStaffDetails(_prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requirePermission('manageStaffAccounts');
+  const target = await loadTarget(fd);
+  if (!target || target.role === 'patient') return { error: 'Account not found.' };
+  if (target.id !== user.id && !mayManage(user.role, target.role)) return { error: 'Only a super admin can change an admin’s details.' };
+  try {
+    const { emailChanged } = await updateUserIdentity(target.id, str(fd, 'name') ?? '', str(fd, 'email') ?? '');
+    await audit(user.id, 'update_staff_details', 'user', target.id, emailChanged ? 'email changed' : undefined);
+    revalidatePath('/dashboard/staff');
+    return { ok: emailChanged ? 'Saved. They now sign in with the new email address (same password).' : 'Saved.' };
+  } catch (err) {
+    return { error: errorMessage(err) };
+  }
+}
+
+/** Deactivated accounts can't sign in and are signed out straight away; nothing they did is deleted. */
+export async function setStaffActive(_prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requirePermission('manageStaffAccounts');
+  const target = await loadTarget(fd);
+  const active = str(fd, 'active') === 'true';
+  if (!target || target.role === 'patient') return { error: 'Account not found.' };
+  if (!mayManage(user.role, target.role)) return { error: 'Only a super admin can change an admin account.' };
+  if (target.id === user.id) return { error: 'You can’t deactivate your own account.' };
+  if (!active && target.role === 'super_admin') {
+    const others = await sql`SELECT 1 FROM users WHERE role = 'super_admin' AND is_active AND id <> ${target.id}`;
+    if (!others.length) return { error: 'There must always be at least one active super admin.' };
+  }
+  await sql`UPDATE users SET is_active = ${active} WHERE id = ${target.id}`;
+  await audit(user.id, active ? 'reactivate_staff' : 'deactivate_staff', 'user', target.id);
+  revalidatePath('/dashboard/staff');
+  return { ok: active ? 'Account reactivated.' : 'Account deactivated. They can no longer sign in.' };
 }

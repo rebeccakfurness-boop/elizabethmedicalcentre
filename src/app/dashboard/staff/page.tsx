@@ -1,4 +1,4 @@
-import { createStaffAccount, resetStaffPassword, setClinicalRole, updateStaffAccount } from '@/app/actions/users';
+import { createStaffAccount, resetStaffPassword, setClinicalRole, setStaffActive, updateStaffAccount, updateStaffDetails } from '@/app/actions/users';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { Pill } from '@/components/ui/Badges';
@@ -31,23 +31,35 @@ export default async function StaffPage() {
       <section className="card mb-6">
         <div className="overflow-x-auto">
           <table className="table">
-            <thead><tr><th>Name</th><th>Role</th><th>Clinical access</th><th>Last sign-in</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Role</th><th>Clinical access</th><th>Last sign-in</th><th>Status</th></tr></thead>
             <tbody>
               {staff.map((s) => {
                 const editable = s.role === 'staff' || superAdmin;
                 return (
                   <tr key={s.id} className={s.is_active ? '' : 'opacity-60'}>
-                    <td><p className="font-semibold">{s.name} {s.id === user.id ? <Pill tone="teal">You</Pill> : null}</p><p className="text-xs text-ink-soft">{s.email}</p></td>
+                    <td className="min-w-56 align-top">
+                      <p className="font-semibold">{s.name} {s.id === user.id ? <Pill tone="teal">You</Pill> : null}</p>
+                      <p className="text-xs text-ink-soft">{s.email}</p>
+                      {editable || s.id === user.id ? (
+                        <details className="mt-1">
+                          <summary className="cursor-pointer text-xs text-teal">Edit name &amp; email</summary>
+                          <div className="mt-2">
+                            <ActionForm action={updateStaffDetails} submitLabel="Save" submitClassName="btn-primary btn-sm" className="space-y-2">
+                              <input type="hidden" name="user_id" value={s.id} />
+                              <input name="name" defaultValue={s.name} required className="input py-1.5 text-sm" aria-label={`Name for ${s.name}`} />
+                              <input name="email" type="email" defaultValue={s.email} required className="input py-1.5 text-sm" aria-label={`Email for ${s.name}`} />
+                              <p className="text-xs text-ink-soft">The email is what they sign in with. Their password stays the same.</p>
+                            </ActionForm>
+                          </div>
+                        </details>
+                      ) : null}
+                    </td>
                     <td>
                       {editable ? (
                         <ActionForm action={updateStaffAccount} submitLabel="Save" submitClassName="btn-ghost btn-sm" inline>
                           <input type="hidden" name="user_id" value={s.id} />
                           <select name="role" defaultValue={s.role} className="input w-auto py-1.5" aria-label={`Role for ${s.name}`}>
                             {roleOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                          </select>
-                          <select name="is_active" defaultValue={String(s.is_active)} className="input w-auto py-1.5" aria-label={`Status for ${s.name}`}>
-                            <option value="true">Active</option>
-                            <option value="false">Deactivated</option>
                           </select>
                         </ActionForm>
                       ) : (
@@ -68,11 +80,28 @@ export default async function StaffPage() {
                     </td>
                     <td>{s.last_login_at ? formatDate(s.last_login_at) : 'Never'}</td>
                     <td className="text-right">
-                      {editable && s.id !== user.id ? (
-                        <ActionForm action={resetStaffPassword} submitLabel="Reset password" submitClassName="btn-ghost btn-sm" inline confirm={`Issue a new temporary password for ${s.name}?`}>
-                          <input type="hidden" name="user_id" value={s.id} />
-                        </ActionForm>
-                      ) : null}
+                      <div className="flex flex-col items-end gap-2">
+                        {s.is_active ? <Pill tone="teal">Active</Pill> : <Pill tone="red">Inactive</Pill>}
+                        {editable && s.id !== user.id ? (
+                          <>
+                            <ActionForm
+                              action={setStaffActive}
+                              submitLabel={s.is_active ? 'Make inactive' : 'Reactivate'}
+                              submitClassName={s.is_active ? 'btn-ghost btn-sm' : 'btn-primary btn-sm'}
+                              inline
+                              confirm={s.is_active ? `Make ${s.name} inactive? They will be signed out and can’t sign in until reactivated. Their records are kept.` : undefined}
+                            >
+                              <input type="hidden" name="user_id" value={s.id} />
+                              <input type="hidden" name="active" value={s.is_active ? 'false' : 'true'} />
+                            </ActionForm>
+                            {s.is_active ? (
+                              <ActionForm action={resetStaffPassword} submitLabel="Reset password" submitClassName="text-xs text-ink-soft underline" inline confirm={`Issue a new temporary password for ${s.name}?`}>
+                                <input type="hidden" name="user_id" value={s.id} />
+                              </ActionForm>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 );

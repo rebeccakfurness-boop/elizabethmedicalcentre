@@ -89,3 +89,17 @@ export async function resetUserPassword(userId: number): Promise<string> {
   await sql`UPDATE users SET password_hash = ${hash}, must_change_password = true, failed_logins = 0, locked_until = NULL WHERE id = ${userId}`;
   return tempPassword;
 }
+
+/** Changes a login's name and/or email. Emails stay lowercase and unique across all logins. */
+export async function updateUserIdentity(userId: number, nameInput: string, emailInput: string): Promise<{ emailChanged: boolean }> {
+  const name = nameInput.trim();
+  const email = emailInput.trim().toLowerCase();
+  if (!name) throw new Error('Enter a name.');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('That email address doesn’t look right.');
+  const [current] = await sql<{ email: string }>`SELECT email FROM users WHERE id = ${userId}`;
+  if (!current) throw new Error('Account not found.');
+  const taken = await sql`SELECT 1 FROM users WHERE email = ${email} AND id <> ${userId}`;
+  if (taken.length) throw new Error('Another account already uses that email address.');
+  await sql`UPDATE users SET name = ${name}, email = ${email} WHERE id = ${userId}`;
+  return { emailChanged: current.email !== email };
+}

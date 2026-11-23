@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { createPortalLogin, resetPortalPassword, setAccountHolder, setLoginActive, updateFamily } from '@/app/actions/patients';
+import { createPortalLogin, resetPortalPassword, setAccountHolder, setLoginActive, updateFamily, updatePortalLogin } from '@/app/actions/patients';
 import { PageHeader, StatTile } from '@/components/dashboard/PageHeader';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { ClaimStatusBadge, InvoiceStatusBadge, Pill } from '@/components/ui/Badges';
@@ -89,7 +89,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                   <li key={l.id} className="py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="font-semibold">{l.name} {l.is_active ? null : <Pill>Disabled</Pill>}</p>
+                        <p className="font-semibold">{l.name} {l.is_active ? null : <Pill tone="red">Inactive</Pill>}</p>
                         <p className="text-xs text-ink-soft">
                           {l.email} · {l.last_login_at ? `last signed in ${formatDate(l.last_login_at)}` : l.must_change_password ? 'not signed in yet' : 'never signed in'}
                         </p>
@@ -98,12 +98,23 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                         <ActionForm action={resetPortalPassword} submitLabel="Reset password" submitClassName="btn-ghost btn-sm" inline confirm="Issue a new temporary password for this login?">
                           <input type="hidden" name="user_id" value={l.id} />
                         </ActionForm>
-                        <ActionForm action={setLoginActive} submitLabel={l.is_active ? 'Disable' : 'Enable'} submitClassName="btn-ghost btn-sm" inline>
+                        <ActionForm action={setLoginActive} submitLabel={l.is_active ? 'Make inactive' : 'Reactivate'} submitClassName="btn-ghost btn-sm" inline confirm={l.is_active ? 'Make this login inactive? They will be signed out and can’t sign in until reactivated.' : undefined}>
                           <input type="hidden" name="user_id" value={l.id} />
                           <input type="hidden" name="active" value={l.is_active ? 'false' : 'true'} />
                         </ActionForm>
                       </div>
                     </div>
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs text-teal">Edit name &amp; email</summary>
+                      <div className="mt-2 max-w-md">
+                        <ActionForm action={updatePortalLogin} submitLabel="Save" submitClassName="btn-primary btn-sm" className="space-y-2">
+                          <input type="hidden" name="user_id" value={l.id} />
+                          <input name="name" defaultValue={l.name} required className="input py-1.5 text-sm" aria-label={`Name for ${l.name}`} />
+                          <input name="email" type="email" defaultValue={l.email} required className="input py-1.5 text-sm" aria-label={`Email for ${l.name}`} />
+                          <p className="text-xs text-ink-soft">The email is what they sign in with. Their password stays the same.</p>
+                        </ActionForm>
+                      </div>
+                    </details>
                   </li>
                 ))}
               </ul>

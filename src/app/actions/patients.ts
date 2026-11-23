@@ -7,7 +7,7 @@ import { isClinical } from '@/lib/auth';
 import { sql } from '@/lib/db';
 import { dateStr, errorMessage, num, str } from '@/lib/form';
 import { audit, requirePermission } from '@/lib/session';
-import { createUser, resetUserPassword } from '@/lib/users';
+import { createUser, resetUserPassword, updateUserIdentity } from '@/lib/users';
 
 function demographics(fd: FormData) {
   return {
@@ -178,5 +178,21 @@ export async function setLoginActive(_prev: FormState, fd: FormData): Promise<Fo
   await sql`UPDATE users SET is_active = ${active} WHERE id = ${userId}`;
   await audit(user.id, active ? 'enable_login' : 'disable_login', 'user', userId);
   revalidatePath(`/dashboard/families/${target.family_id}`);
-  return { ok: active ? 'Login enabled.' : 'Login disabled.' };
+  return { ok: active ? 'Login reactivated.' : 'Login made inactive. They can no longer sign in.' };
+}
+
+export async function updatePortalLogin(_prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requirePermission('managePatients');
+  const userId = num(fd, 'user_id');
+  if (!userId) return { error: 'Missing login.' };
+  const target = (await sql<{ role: string; family_id: number | null }>`SELECT role, family_id FROM users WHERE id = ${userId}`)[0];
+  if (target?.role !== 'patient') return { error: 'Only patient logins can be changed here.' };
+  try {
+    const { emailChanged } = await updateUserIdentity(userId, str(fd, 'name') ?? '', str(fd, 'email') ?? '');
+    await audit(user.id, 'update_portal_login', 'user', userId, emailChanged ? 'email changed' : undefined);
+    revalidatePath(`/dashboard/families/${target.family_id}`);
+    return { ok: emailChanged ? 'Saved. They now sign in with the new email address (same password).' : 'Saved.' };
+  } catch (err) {
+    return { error: errorMessage(err) };
+  }
 }
