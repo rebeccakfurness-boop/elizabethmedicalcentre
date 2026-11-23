@@ -146,11 +146,11 @@ export default async function HomePage() {
           <Logo variant="logo-combination" className="footer__logo" title="The Doctors – Elizabeth Medical Centre" />
           <address className="footer__address">
             <span className="footer__label">Find us</span>
-            Ashtari Estate, Raya Ke, Prabu,
+            Jl. Raya Kuta, Baturiti, Dusan Kuta,
             <br />
-            Jl. Mawun, Kuta, Kec. Pujut, Kuta Lombok,
+            Pujut, Kab. Lombok Tengah,
             <br />
-            Nusa Tenggara Bar. 83573
+            Nusa Tenggara Barat, Indonesia 83573
           </address>
         </div>
         <div className="footer__base">

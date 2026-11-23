@@ -1,6 +1,6 @@
 /** Bump whenever SCHEMA_SQL changes, so already-initialised databases re-run it. Every statement
  * must stay idempotent (IF NOT EXISTS / ON CONFLICT DO NOTHING). */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 // Money is stored as BIGINT whole rupiah (IDR has no minor unit in practice).
 export const SCHEMA_SQL = `
@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE TABLE IF NOT EXISTS clinic_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   legal_name TEXT NOT NULL DEFAULT 'The Doctors – Elizabeth Medical Centre',
-  address TEXT NOT NULL DEFAULT 'Ashtari Estate, Raya Ke, Prabu, Jl. Mawun, Kuta, Kec. Pujut, Kuta Lombok, Nusa Tenggara Bar. 83573',
+  address TEXT NOT NULL DEFAULT 'Jl. Raya Kuta, Baturiti, Dusan Kuta, Pujut, Kab. Lombok Tengah, Nusa Tenggara Barat, Indonesia 83573',
   email TEXT,
   phone TEXT,
   bank_name TEXT,
@@ -778,4 +778,8 @@ CREATE TABLE IF NOT EXISTS appointment_events (
   detail TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- ---------- Clinic address (schema v6) ----------
+-- Moves the stored address to the confirmed one, unless someone has already changed it in Clinic settings.
+UPDATE clinic_settings SET address = 'Jl. Raya Kuta, Baturiti, Dusan Kuta, Pujut, Kab. Lombok Tengah, Nusa Tenggara Barat, Indonesia 83573' WHERE id = 1 AND address = 'Ashtari Estate, Raya Ke, Prabu, Jl. Mawun, Kuta, Kec. Pujut, Kuta Lombok, Nusa Tenggara Bar. 83573';
 `;
