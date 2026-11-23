@@ -6,6 +6,7 @@ import { SlotPicker } from '@/components/booking/SlotPicker';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { getAppointmentByToken, getBookingSettings } from '@/lib/appointments';
 import { addDays, clinicParts, formatClinicDateTime, STATUS_LABELS } from '@/lib/booking-shared';
+import { mapLinkUrl } from '@/lib/maps';
 
 export const metadata = { title: 'Your appointment – The Doctors', robots: { index: false } };
 
@@ -46,7 +47,18 @@ export default async function ManageBookingPage({ params, searchParams }: { para
           <div><dt className="label">What</dt><dd className="font-semibold">{appt.type_name}</dd></div>
           <div><dt className="label">Status</dt><dd className="font-semibold">{STATUS_LABELS[appt.status]}</dd></div>
           <div><dt className="label">{appt.kind === 'walk_in' ? 'Expected around' : 'When (Lombok time)'}</dt><dd className="font-semibold">{formatClinicDateTime(appt.starts_at)}</dd></div>
-          <div><dt className="label">Where</dt><dd>{where}</dd></div>
+          <div>
+            <dt className="label">Where</dt>
+            <dd>
+              {where}
+              {appt.kind === 'clinic' || appt.kind === 'walk_in' ? (
+                <span className="mt-1 block">
+                  Next to Kenara Homestay ·{' '}
+                  <a href={mapLinkUrl(settings.map_location)} target="_blank" rel="noopener noreferrer" className="text-teal underline">Open in Google Maps</a>
+                </span>
+              ) : null}
+            </dd>
+          </div>
           <div><dt className="label">For</dt><dd>{appt.name}</dd></div>
           <div><dt className="label">Reason</dt><dd>{appt.reason}</dd></div>
         </dl>

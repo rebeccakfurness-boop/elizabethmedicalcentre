@@ -22,6 +22,7 @@ import { markBillPaid, updateCategoryBudget } from '@/lib/budget';
 import { sql } from '@/lib/db';
 import { fileFrom, saveUpload } from '@/lib/files';
 import { dateStr, errorMessage, num, str } from '@/lib/form';
+import { DEFAULT_MAP_LOCATION } from '@/lib/maps';
 import { parseAmount, todayISO } from '@/lib/format';
 import { audit, getSession, requireBudgetUnlocked, requirePermission } from '@/lib/session';
 
@@ -293,13 +294,18 @@ export async function saveClinicSettings(_prev: FormState, fd: FormData): Promis
   const tax = num(fd, 'tax_rate_percent') ?? 0;
   if (tax < 0 || tax > 100) return { error: 'Tax rate must be between 0 and 100.' };
   const fee = Math.max(0, Math.round(num(fd, 'consultation_fee') ?? 0));
+  const mapLocation = str(fd, 'map_location') ?? DEFAULT_MAP_LOCATION;
+  if (mapLocation.length > 200 || /^https?:/i.test(mapLocation)) {
+    return { error: 'For the map, enter a place name or coordinates (e.g. -8.8935, 116.2786), not a link.' };
+  }
   const dictation = str(fd, 'dictation_enabled') === 'on';
   await sql`UPDATE clinic_settings SET legal_name = ${legal}, address = ${address}, email = ${str(fd, 'email')}, phone = ${str(fd, 'phone')},
     bank_name = ${str(fd, 'bank_name')}, bank_account_name = ${str(fd, 'bank_account_name')}, bank_account_number = ${str(fd, 'bank_account_number')},
     bank_swift = ${str(fd, 'bank_swift')}, invoice_due_days = ${due}, tax_rate_percent = ${tax}, invoice_footer_note = ${str(fd, 'invoice_footer_note')},
-    consultation_fee = ${fee}, dictation_enabled = ${dictation}
+    consultation_fee = ${fee}, dictation_enabled = ${dictation}, map_location = ${mapLocation}
     WHERE id = 1`;
   await audit(user.id, 'update', 'clinic_settings', 1);
   revalidatePath('/dashboard/settings');
+  revalidatePath('/');
   return { ok: 'Settings saved.' };
 }

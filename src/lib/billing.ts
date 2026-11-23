@@ -132,6 +132,7 @@ export async function getClinicSettings() {
     booking_max_days_ahead: number;
     telehealth_video_link: string | null;
     reminders_enabled: boolean;
+    map_location: string;
   }>`SELECT * FROM clinic_settings WHERE id = 1`)[0];
 }
 

@@ -5,6 +5,7 @@ import { Field, TextArea } from '@/components/ui/Field';
 import { getClinicSettings } from '@/lib/billing';
 import { sql } from '@/lib/db';
 import { formatDate } from '@/lib/format';
+import { mapLinkUrl } from '@/lib/maps';
 import { requirePermission } from '@/lib/session';
 
 export default async function SettingsPage() {
@@ -24,6 +25,15 @@ export default async function SettingsPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Legal name" name="legal_name" defaultValue={s.legal_name} required className="sm:col-span-2" />
               <Field label="Address" name="address" defaultValue={s.address} required className="sm:col-span-2" />
+              <div className="sm:col-span-2">
+                <Field
+                  label="Map location (pin on the website and in emails)"
+                  name="map_location"
+                  defaultValue={s.map_location}
+                  hint="A place Google Maps can find (now: next to Kenara Homestay), or exact coordinates. For an exact pin: in Google Maps, right-click the clinic’s entrance, click the coordinates at the top of the menu to copy them, and paste them here, e.g. -8.8935, 116.2786."
+                />
+                <a href={mapLinkUrl(s.map_location)} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs text-teal underline">Check the current pin in Google Maps</a>
+              </div>
               <Field label="Email" name="email" type="email" defaultValue={s.email} />
               <Field label="Phone / WhatsApp" name="phone" defaultValue={s.phone} />
               <Field label="Bank" name="bank_name" defaultValue={s.bank_name} placeholder="e.g. BCA" />

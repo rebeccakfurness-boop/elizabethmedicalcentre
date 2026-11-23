@@ -6,6 +6,7 @@ import { getReferral } from '@/lib/referrals';
 import { URGENCY_LABELS } from '@/clinical/referrals';
 import { getAppointment, getDueReminders, logAppointmentEvent, siteUrl, type Appointment } from '@/lib/appointments';
 import { buildIcs, formatClinicDateTime } from '@/lib/booking-shared';
+import { mapLinkUrl } from '@/lib/maps';
 import { sql } from '@/lib/db';
 
 // Transactional email via Brevo's REST API (same provider as the Selong Bay system).
@@ -98,14 +99,14 @@ export async function sendReferralEmail(referralId: number, to: string, opts: { 
 
 export type AppointmentEmailKind = 'booked' | 'confirmed' | 'reminder' | 'rescheduled' | 'cancelled';
 
-function appointmentDetails(a: Appointment, clinic: { address: string; phone: string | null; telehealth_video_link: string | null }) {
+function appointmentDetails(a: Appointment, clinic: { address: string; phone: string | null; telehealth_video_link: string | null; map_location: string }) {
   const when = formatClinicDateTime(a.starts_at);
   switch (a.kind) {
     case 'clinic':
       return {
         where: `The Doctors – Elizabeth Medical Centre, ${clinic.address}`,
         html: `<p><strong>${escape(when)}</strong> at the clinic.<br>${escape(clinic.address)}<br>
-          <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`The Doctors Elizabeth Medical Centre ${clinic.address}`)}">Open in Google Maps</a></p>
+          Next to Kenara Homestay · <a href="${mapLinkUrl(clinic.map_location)}">Open in Google Maps</a></p>
           <p>Please bring your passport or ID, your travel insurance details, and any medicines you take.</p>`,
       };
     case 'home_visit':

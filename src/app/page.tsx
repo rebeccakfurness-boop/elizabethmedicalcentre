@@ -2,18 +2,20 @@ import Link from 'next/link';
 import { Logo } from '@/components/Logo';
 import { NotifyForm } from '@/components/NotifyForm';
 import { sql } from '@/lib/db';
+import { DEFAULT_MAP_LOCATION, mapEmbedUrl, mapLinkUrl } from '@/lib/maps';
 import './site.css';
 
-// Re-checked every 5 minutes so the booking button appears soon after booking is switched on.
+// Re-checked every 5 minutes so changes in Clinic settings (booking on/off, map pin) show up soon.
 export const revalidate = 300;
 
-async function bookingEnabled(): Promise<boolean> {
+async function siteSettings(): Promise<{ booking: boolean; mapLocation: string }> {
   try {
-    const [row] = await sql<{ booking_enabled: boolean }>`SELECT booking_enabled FROM clinic_settings WHERE id = 1`;
-    return !!row?.booking_enabled;
+    const [row] = await sql<{ booking_enabled: boolean; map_location: string | null }>`
+      SELECT booking_enabled, map_location FROM clinic_settings WHERE id = 1`;
+    return { booking: !!row?.booking_enabled, mapLocation: row?.map_location ?? DEFAULT_MAP_LOCATION };
   } catch {
     // The public site must never fail because the database is unavailable.
-    return false;
+    return { booking: false, mapLocation: DEFAULT_MAP_LOCATION };
   }
 }
 
@@ -27,7 +29,7 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  const booking = await bookingEnabled();
+  const { booking, mapLocation } = await siteSettings();
   return (
     <div className="site">
       <Link href="/login" className="patient-login">
@@ -151,7 +153,20 @@ export default async function HomePage() {
             Pujut, Kab. Lombok Tengah,
             <br />
             Nusa Tenggara Barat, Indonesia 83573
+            <span className="footer__landmark">Next to Kenara Homestay</span>
+            <a href={mapLinkUrl(mapLocation)} className="footer__directions" target="_blank" rel="noopener noreferrer">
+              Open in Google Maps
+            </a>
           </address>
+          <div className="footer__map">
+            <iframe
+              src={mapEmbedUrl(mapLocation)}
+              title="Map: The Doctors – Elizabeth Medical Centre, next to Kenara Homestay in Kuta, Lombok"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
+          </div>
         </div>
         <div className="footer__base">
           <span>&copy; {new Date().getFullYear()} The Doctors – Elizabeth Medical Centre</span>
