@@ -1,6 +1,6 @@
 /** Bump whenever SCHEMA_SQL changes, so already-initialised databases re-run it. Every statement
  * must stay idempotent (IF NOT EXISTS / ON CONFLICT DO NOTHING). */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 // Money is stored as BIGINT whole rupiah (IDR has no minor unit in practice).
 export const SCHEMA_SQL = `
@@ -786,4 +786,8 @@ UPDATE clinic_settings SET address = 'Jl. Raya Kuta, Baturiti, Dusan Kuta, Pujut
 -- ---------- Map pin (schema v7) ----------
 -- "lat, lng" for an exact pin, or a place name Google Maps can find. The clinic is next to Kenara Homestay.
 ALTER TABLE clinic_settings ADD COLUMN IF NOT EXISTS map_location TEXT NOT NULL DEFAULT 'Kenara Homestay, Kuta, Lombok';
+
+-- ---------- Exact map pin (schema v8) ----------
+ALTER TABLE clinic_settings ALTER COLUMN map_location SET DEFAULT '-8.887294, 116.278546';
+UPDATE clinic_settings SET map_location = '-8.887294, 116.278546' WHERE id = 1 AND map_location = 'Kenara Homestay, Kuta, Lombok';
 `;

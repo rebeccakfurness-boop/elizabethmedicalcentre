@@ -30,7 +30,7 @@ export default async function SettingsPage() {
                   label="Map location (pin on the website and in emails)"
                   name="map_location"
                   defaultValue={s.map_location}
-                  hint="A place Google Maps can find (now: next to Kenara Homestay), or exact coordinates. For an exact pin: in Google Maps, right-click the clinic’s entrance, click the coordinates at the top of the menu to copy them, and paste them here, e.g. -8.8935, 116.2786."
+                  hint="Exact coordinates of the clinic entrance, or a place name Google Maps can find. For an exact pin: in Google Maps, right-click the clinic’s entrance, click the coordinates at the top of the menu to copy them, and paste them here, e.g. -8.8935, 116.2786."
                 />
                 <a href={mapLinkUrl(s.map_location)} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs text-teal underline">Check the current pin in Google Maps</a>
               </div>
