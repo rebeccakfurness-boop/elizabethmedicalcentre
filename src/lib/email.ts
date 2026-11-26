@@ -1,7 +1,8 @@
 import 'server-only';
 import { getClinicSettings, getInvoice } from '@/lib/billing';
 import { formatDate, formatIDR } from '@/lib/format';
-import { renderInvoicePdf, renderReferralPdf } from '@/lib/pdf/render';
+import { renderInvoicePdf, renderPayslipPdf, renderReferralPdf } from '@/lib/pdf/render';
+import { getApplicant, getHrSettings, getPayslip } from '@/lib/hr';
 import { getReferral } from '@/lib/referrals';
 import { URGENCY_LABELS } from '@/clinical/referrals';
 import { getAppointment, getDueReminders, logAppointmentEvent, siteUrl, type Appointment } from '@/lib/appointments';
@@ -235,4 +236,64 @@ export async function sendDueReminders(): Promise<{ sent: number; failed: number
     }
   }
   return { sent, failed };
+}
+
+// ---------- Payslips ----------
+
+/** Emails a finalised payslip PDF to the staff member's personal email. Only names the month in the body. */
+export async function sendPayslipEmail(payslipId: number): Promise<string> {
+  const p = await getPayslip(payslipId);
+  if (!p) throw new Error('Payslip not found.');
+  if (p.run_status === 'draft') throw new Error('Finalise the payroll before emailing payslips.');
+  const to = p.personal_email;
+  if (!to || !isEmail(to)) throw new Error(`${p.employee_name} has no personal email on their staff card.`);
+  const pdf = await renderPayslipPdf(p.id);
+  const month = new Date(`${p.period}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  await send({
+    to,
+    subject: `Your payslip for ${month}`,
+    html: `<p>Dear ${escape(p.employee_name.split(' ')[0])},</p>
+      <p>Your payslip for <strong>${escape(month)}</strong> is attached. You can also download it any time from My HR in the staff portal.</p>
+      <p>If anything looks wrong, please reply to this email or talk to HR.</p>
+      <p>Thank you,<br>The Doctors – Elizabeth Medical Centre</p>`,
+    attachment: { name: pdf.fileName, content: pdf.buffer.toString('base64') },
+  });
+  await sql`UPDATE payslips SET emailed_at = now(), emailed_to = ${to} WHERE id = ${p.id}`;
+  return to;
+}
+
+// ---------- Recruitment ----------
+
+/** New application: an alert to HR and a thank-you to the applicant. Failures are logged, never shown to the applicant. */
+export async function notifyApplication(applicantId: number): Promise<void> {
+  const a = await getApplicant(applicantId);
+  if (!a) return;
+  const [hr, clinic] = await Promise.all([getHrSettings(), getClinicSettings()]);
+  const to = hr.hr_notify_email ?? clinic.email;
+  const link = `${await siteUrl()}/dashboard/hr/recruitment/applicants/${a.id}`;
+  const role = a.opening_title ?? 'a role';
+  try {
+    if (to) {
+      await send({
+        to,
+        subject: `New application: ${role} – ${a.name}`,
+        html: `<p><strong>${escape(a.name)}</strong> applied for <strong>${escape(role)}</strong>.</p>
+          <p>${escape(a.email ?? '')} · ${escape(a.phone ?? '')}${a.nationality ? ` · ${escape(a.nationality)}` : ''}</p>
+          <p><a href="${link}">Open in the recruitment board</a></p>`,
+      });
+    }
+    if (a.email) {
+      await send({
+        to: a.email,
+        subject: `Thank you for applying: ${role}`,
+        html: `<p>Dear ${escape(a.name.split(' ')[0])},</p>
+          <p>Thank you for applying for <strong>${escape(role)}</strong> at The Doctors – Elizabeth Medical Centre in Kuta, Lombok.
+          We have received your application and CV and will be in touch if you are shortlisted.</p>
+          <p>Warm regards,<br>The Doctors – Elizabeth Medical Centre</p>`,
+      });
+    }
+    await sql`INSERT INTO applicant_activity (applicant_id, kind, body) VALUES (${a.id}, 'event', 'confirmation emails sent')`;
+  } catch (err) {
+    await sql`INSERT INTO applicant_activity (applicant_id, kind, body) VALUES (${a.id}, 'event', ${`email failed: ${err instanceof Error ? err.message : 'unknown'}`.slice(0, 300)})`;
+  }
 }

@@ -172,6 +172,7 @@ export default async function HomePage() {
           <span>&copy; {new Date().getFullYear()} The Doctors – Elizabeth Medical Centre</span>
           <span className="footer__links">
             <span>elizabethmedicalcentre.com</span>
+            <Link href="/careers" className="footer__staff">Careers</Link>
             <Link href="/staff/login" className="footer__staff">
               Staff
             </Link>

@@ -121,6 +121,45 @@ async function main() {
       }
     }
 
+    // HR: staff cards for the demo logins (one foreign doctor), allowances, attendance and a recruitment pipeline.
+    const uid = async (email: string) => (await q(`SELECT id FROM users WHERE email = $1`, [email]))[0].id;
+    const emp = async (v: Record<string, unknown>) => {
+      const cols = Object.keys(v);
+      const placeholders = cols.map((_, i) => '$' + (i + 1)).join(', ');
+      return (await q('INSERT INTO employees (' + cols.join(', ') + ') VALUES (' + placeholders + ') RETURNING id', Object.values(v)))[0].id;
+    };
+    const doctor = await emp({
+      user_id: await uid('doctor@demo.test'), full_name: 'Dana Doctor', job_title: 'General practitioner', department: 'Clinical', employment_type: 'contract',
+      start_date: '2026-09-01', contract_end_date: '2027-08-31', nationality: 'Australian', personal_email: 'dana.personal@example.test', phone: '+62 811 0000 0101',
+      npwp: '123456789012345', ptkp_status: 'K/1', passport_number: 'PA1234567', passport_country: 'Australia', passport_expiry: '2031-05-01',
+      visa_type: 'KITAS (work)', visa_number: 'KITAS-0001', visa_expiry: '2027-01-10', str_number: 'STR-0001', str_expiry: '2030-01-01',
+      base_salary: 35000000, pph21_ter_rate: 15, bpjs_jp: false, bank_name: 'BCA', bank_account_name: 'Dana Doctor', bank_account_number: '1234567890',
+    });
+    const nurse = await emp({
+      user_id: await uid('nurse@demo.test'), full_name: 'Nia Nurse', preferred_name: 'Nia', job_title: 'Registered nurse', department: 'Clinical',
+      employment_type: 'permanent', start_date: '2026-09-15', nationality: 'Indonesian', personal_email: 'nia.personal@example.test', phone: '+62 811 0000 0102',
+      nik: '5202015505950001', ptkp_status: 'TK/0', bpjs_kesehatan_number: '0001234567890', base_salary: 6500000, pph21_ter_rate: 0.75,
+      bank_name: 'BNI', bank_account_name: 'Nia Nurse', bank_account_number: '0987654321', emergency_name: 'Ibu Nurse', emergency_phone: '+62 811 0000 0199',
+    });
+    await emp({
+      user_id: await uid('admin@demo.test'), full_name: 'Ari Admin', job_title: 'Clinic coordinator', department: 'Reception', employment_type: 'probation',
+      start_date: '2026-10-01', probation_end_date: '2027-01-01', nationality: 'Indonesian', phone: '+62 811 0000 0103', base_salary: 5500000,
+    });
+    await q(`INSERT INTO employee_pay_items (employee_id, kind, label, amount, taxable, fixed) VALUES
+      ($1, 'earning', 'Housing allowance', 5000000, true, true), ($2, 'earning', 'Transport allowance', 500000, true, false),
+      ($2, 'earning', 'Meal allowance', 400000, true, false)`, [doctor, nurse]);
+    // Past work days this month for the nurse; the 3rd of the month was late.
+    await q(`INSERT INTO attendance (employee_id, work_date, status, check_in_at, check_out_at, late_minutes)
+      SELECT $1, d::date, 'present',
+        ((d::date + time '07:55') AT TIME ZONE 'Asia/Makassar') + CASE WHEN extract(day FROM d) = 3 THEN interval '25 minutes' ELSE interval '0 minutes' END,
+        (d::date + time '17:05') AT TIME ZONE 'Asia/Makassar', CASE WHEN extract(day FROM d) = 3 THEN 20 ELSE 0 END
+      FROM generate_series(date_trunc('month', CURRENT_DATE), CURRENT_DATE - 1, interval '1 day') d WHERE extract(dow FROM d) BETWEEN 1 AND 6`, [nurse]);
+    const [opening] = await q(`INSERT INTO job_openings (title, department, employment_type, description, requirements)
+      VALUES ('Registered nurse', 'Clinical', 'permanent', 'Join our team caring for travellers and locals in Kuta.', 'STR, BLS, good English') RETURNING id`);
+    await q(`INSERT INTO applicants (opening_id, name, email, phone, nationality, stage, position, rating) VALUES
+      ($1, 'Putu Pelamar', 'putu@example.test', '+62 811 0000 0201', 'Indonesian', 'applied', 1, null),
+      ($1, 'Wayan Wawancara', 'wayan@example.test', '+62 811 0000 0202', 'Indonesian', 'interview', 1, 4)`, [opening.id]);
+
     console.log(`Demo data created.
   Staff login (/staff/login): superadmin@demo.test (doctor), doctor@demo.test, nurse@demo.test, admin@demo.test (reception, non-clinical)
   Patient login (/login): parent@demo.test

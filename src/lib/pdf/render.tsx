@@ -9,6 +9,8 @@ import { getPatient } from '@/lib/patients';
 import { InvoiceDocument } from '@/lib/pdf/InvoiceDocument';
 import { ReferralDocument } from '@/lib/pdf/ReferralDocument';
 import { pdfText } from '@/lib/pdf/text';
+import { PayslipDocument } from '@/lib/pdf/PayslipDocument';
+import { getHrSettings, getPayslip, getPayslipLines } from '@/lib/hr';
 import { getReferral } from '@/lib/referrals';
 import { REFERRAL_TEMPLATES_BY_SLUG } from '@/clinical/referrals';
 
@@ -55,4 +57,21 @@ export async function renderReferralPdf(referralId: number): Promise<{ buffer: B
   );
   const safe = `${patient.last_name}-${patient.first_name}`.replace(/[^\w-]+/g, '');
   return { buffer, fileName: `Referral-REF${referral.id}-${safe}.pdf` };
+}
+
+export async function renderPayslipPdf(payslipId: number): Promise<{ buffer: Buffer; fileName: string }> {
+  const p = await getPayslip(payslipId);
+  if (!p) throw new Error('Payslip not found.');
+  const [lines, clinic, hr] = await Promise.all([getPayslipLines([p.id]), getClinicSettings(), getHrSettings()]);
+  const buffer = await renderToBuffer(
+    <PayslipDocument
+      p={cleanStrings(p)}
+      lines={lines.map(cleanStrings)}
+      clinic={cleanStrings(clinic)}
+      companyNpwp={hr.company_npwp}
+      note={hr.payslip_note ? pdfText(hr.payslip_note) : null}
+    />
+  );
+  const safe = p.employee_name.replace(/[^\w-]+/g, '-');
+  return { buffer, fileName: `Payslip-${p.period}-${safe}.pdf` };
 }

@@ -1,6 +1,6 @@
 /** Bump whenever SCHEMA_SQL changes, so already-initialised databases re-run it. Every statement
  * must stay idempotent (IF NOT EXISTS / ON CONFLICT DO NOTHING). */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 // Money is stored as BIGINT whole rupiah (IDR has no minor unit in practice).
 export const SCHEMA_SQL = `
@@ -790,4 +790,239 @@ ALTER TABLE clinic_settings ADD COLUMN IF NOT EXISTS map_location TEXT NOT NULL 
 -- ---------- Exact map pin (schema v8) ----------
 ALTER TABLE clinic_settings ALTER COLUMN map_location SET DEFAULT '-8.887294, 116.278546';
 UPDATE clinic_settings SET map_location = '-8.887294, 116.278546' WHERE id = 1 AND map_location = 'Kenara Homestay, Kuta, Lombok';
+
+-- ---------- HR, attendance, payroll and recruitment (schema v9) ----------
+
+-- HR files (CVs, ID cards, contracts) are only served to HR staff, and to the staff member they belong to.
+ALTER TABLE files ADD COLUMN IF NOT EXISTS hr_only BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE files ADD COLUMN IF NOT EXISTS employee_id INTEGER;
+
+CREATE TABLE IF NOT EXISTS hr_settings (
+  id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  company_npwp TEXT,
+  hr_notify_email TEXT,
+  late_grace_minutes INTEGER NOT NULL DEFAULT 10,
+  attendance_radius_m INTEGER NOT NULL DEFAULT 300,
+  bpjs_kes_employer_pct NUMERIC NOT NULL DEFAULT 4,
+  bpjs_kes_employee_pct NUMERIC NOT NULL DEFAULT 1,
+  bpjs_kes_wage_cap BIGINT NOT NULL DEFAULT 12000000,
+  jht_employer_pct NUMERIC NOT NULL DEFAULT 3.7,
+  jht_employee_pct NUMERIC NOT NULL DEFAULT 2,
+  jkk_employer_pct NUMERIC NOT NULL DEFAULT 0.24,
+  jkm_employer_pct NUMERIC NOT NULL DEFAULT 0.3,
+  jp_employer_pct NUMERIC NOT NULL DEFAULT 2,
+  jp_employee_pct NUMERIC NOT NULL DEFAULT 1,
+  jp_wage_cap BIGINT NOT NULL DEFAULT 10547400,
+  payslip_note TEXT
+);
+INSERT INTO hr_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
+CREATE SEQUENCE IF NOT EXISTS employee_number_seq START 1;
+
+CREATE TABLE IF NOT EXISTS employees (
+  id SERIAL PRIMARY KEY,
+  employee_number TEXT NOT NULL UNIQUE DEFAULT ('EMP-' || lpad(nextval('employee_number_seq')::text, 3, '0')),
+  user_id INTEGER UNIQUE REFERENCES users(id),
+  full_name TEXT NOT NULL,
+  preferred_name TEXT,
+  job_title TEXT,
+  department TEXT,
+  employment_type TEXT NOT NULL DEFAULT 'permanent' CHECK (employment_type IN ('permanent', 'contract', 'probation', 'part_time', 'casual', 'intern')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'on_leave', 'terminated')),
+  start_date DATE,
+  probation_end_date DATE,
+  contract_end_date DATE,
+  end_date DATE,
+  date_of_birth DATE,
+  gender TEXT,
+  nationality TEXT NOT NULL DEFAULT 'Indonesian',
+  religion TEXT,
+  personal_email TEXT,
+  phone TEXT,
+  address TEXT,
+  emergency_name TEXT,
+  emergency_relationship TEXT,
+  emergency_phone TEXT,
+  nik TEXT,
+  npwp TEXT,
+  ptkp_status TEXT CHECK (ptkp_status IS NULL OR ptkp_status IN ('TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3')),
+  bpjs_kesehatan_number TEXT,
+  bpjs_ketenagakerjaan_number TEXT,
+  bank_name TEXT,
+  bank_account_name TEXT,
+  bank_account_number TEXT,
+  passport_number TEXT,
+  passport_country TEXT,
+  passport_expiry DATE,
+  visa_type TEXT,
+  visa_number TEXT,
+  visa_expiry DATE,
+  work_permit_number TEXT,
+  work_permit_expiry DATE,
+  str_number TEXT,
+  str_expiry DATE,
+  sip_number TEXT,
+  sip_expiry DATE,
+  shift_start TEXT NOT NULL DEFAULT '08:00',
+  shift_end TEXT NOT NULL DEFAULT '17:00',
+  work_days INTEGER[] NOT NULL DEFAULT '{1,2,3,4,5,6}',
+  base_salary BIGINT NOT NULL DEFAULT 0,
+  pph21_ter_rate NUMERIC NOT NULL DEFAULT 0,
+  bpjs_kesehatan BOOLEAN NOT NULL DEFAULT true,
+  bpjs_jht BOOLEAN NOT NULL DEFAULT true,
+  bpjs_jkk_jkm BOOLEAN NOT NULL DEFAULT true,
+  bpjs_jp BOOLEAN NOT NULL DEFAULT true,
+  hr_notes TEXT,
+  self_updated_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Recurring pay items copied onto each payslip (transport allowance, meal allowance, loan repayment...).
+CREATE TABLE IF NOT EXISTS employee_pay_items (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('earning', 'deduction')),
+  label TEXT NOT NULL,
+  amount BIGINT NOT NULL CHECK (amount >= 0),
+  taxable BOOLEAN NOT NULL DEFAULT true,
+  fixed BOOLEAN NOT NULL DEFAULT true
+);
+
+CREATE TABLE IF NOT EXISTS employee_documents (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  label TEXT,
+  file_id INTEGER NOT NULL REFERENCES files(id),
+  expiry_date DATE,
+  uploaded_by INTEGER REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- What changed on a staff card and who changed it (values are not stored, only field names).
+CREATE TABLE IF NOT EXISTS employee_changes (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id),
+  by_self BOOLEAN NOT NULL DEFAULT false,
+  fields TEXT[] NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS attendance (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  work_date DATE NOT NULL,
+  status TEXT NOT NULL DEFAULT 'present' CHECK (status IN ('present', 'leave', 'sick', 'holiday', 'absent')),
+  check_in_at TIMESTAMPTZ,
+  check_out_at TIMESTAMPTZ,
+  late_minutes INTEGER NOT NULL DEFAULT 0,
+  check_in_distance_m INTEGER,
+  check_out_distance_m INTEGER,
+  note TEXT,
+  edited_by INTEGER REFERENCES users(id),
+  edited_at TIMESTAMPTZ,
+  UNIQUE (employee_id, work_date)
+);
+
+CREATE TABLE IF NOT EXISTS payroll_runs (
+  id SERIAL PRIMARY KEY,
+  period TEXT NOT NULL UNIQUE CHECK (period ~ '^[0-9]{4}-[0-9]{2}$'),
+  pay_date DATE,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'finalised', 'paid')),
+  notes TEXT,
+  created_by INTEGER REFERENCES users(id),
+  finalised_at TIMESTAMPTZ,
+  paid_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- A payslip keeps a copy of the staff details used, so later edits to the staff card don't change it.
+CREATE TABLE IF NOT EXISTS payslips (
+  id SERIAL PRIMARY KEY,
+  run_id INTEGER NOT NULL REFERENCES payroll_runs(id) ON DELETE CASCADE,
+  employee_id INTEGER NOT NULL REFERENCES employees(id),
+  employee_name TEXT NOT NULL,
+  employee_number TEXT NOT NULL,
+  job_title TEXT,
+  nik TEXT,
+  npwp TEXT,
+  ptkp_status TEXT,
+  bank_name TEXT,
+  bank_account_name TEXT,
+  bank_account_number TEXT,
+  days_scheduled INTEGER NOT NULL DEFAULT 0,
+  days_present INTEGER NOT NULL DEFAULT 0,
+  days_leave INTEGER NOT NULL DEFAULT 0,
+  days_absent INTEGER NOT NULL DEFAULT 0,
+  late_count INTEGER NOT NULL DEFAULT 0,
+  pph21_ter_rate NUMERIC NOT NULL DEFAULT 0,
+  pph21_override BIGINT,
+  gross BIGINT NOT NULL DEFAULT 0,
+  taxable_gross BIGINT NOT NULL DEFAULT 0,
+  pph21 BIGINT NOT NULL DEFAULT 0,
+  employee_bpjs BIGINT NOT NULL DEFAULT 0,
+  employer_bpjs BIGINT NOT NULL DEFAULT 0,
+  deductions BIGINT NOT NULL DEFAULT 0,
+  net BIGINT NOT NULL DEFAULT 0,
+  emailed_at TIMESTAMPTZ,
+  emailed_to TEXT,
+  UNIQUE (run_id, employee_id)
+);
+
+CREATE TABLE IF NOT EXISTS payslip_lines (
+  id SERIAL PRIMARY KEY,
+  payslip_id INTEGER NOT NULL REFERENCES payslips(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('earning', 'deduction', 'bpjs_employee', 'bpjs_employer', 'tax')),
+  label TEXT NOT NULL,
+  amount BIGINT NOT NULL,
+  taxable BOOLEAN NOT NULL DEFAULT true,
+  bpjs_base BOOLEAN NOT NULL DEFAULT false,
+  auto BOOLEAN NOT NULL DEFAULT false,
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS job_openings (
+  id SERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  department TEXT,
+  employment_type TEXT,
+  location TEXT DEFAULT 'Kuta, Lombok',
+  description TEXT,
+  requirements TEXT,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'on_hold', 'closed')),
+  published BOOLEAN NOT NULL DEFAULT true,
+  created_by INTEGER REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS applicants (
+  id SERIAL PRIMARY KEY,
+  opening_id INTEGER REFERENCES job_openings(id),
+  name TEXT NOT NULL,
+  email TEXT,
+  phone TEXT,
+  nationality TEXT,
+  source TEXT NOT NULL DEFAULT 'website',
+  cover_note TEXT,
+  cv_file_id INTEGER REFERENCES files(id),
+  stage TEXT NOT NULL DEFAULT 'applied' CHECK (stage IN ('applied', 'screening', 'interview', 'offer', 'hired', 'rejected')),
+  position INTEGER NOT NULL DEFAULT 0,
+  rating INTEGER CHECK (rating IS NULL OR rating BETWEEN 1 AND 5),
+  interview_at TIMESTAMPTZ,
+  employee_id INTEGER REFERENCES employees(id),
+  client_ip TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS applicant_activity (
+  id SERIAL PRIMARY KEY,
+  applicant_id INTEGER NOT NULL REFERENCES applicants(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id),
+  kind TEXT NOT NULL CHECK (kind IN ('comment', 'event')),
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `;

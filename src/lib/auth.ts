@@ -54,6 +54,10 @@ export const PERMISSIONS = {
   finance: ['super_admin'],
   /** Set up checklists, inventory items, suppliers and project boards. Everyone can use them. */
   manageOperations: ['admin', 'super_admin'],
+  /** Staff cards, documents, attendance and recruitment. */
+  hr: ['admin', 'super_admin'],
+  /** Salaries, payroll runs and payslips. */
+  payroll: ['super_admin'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

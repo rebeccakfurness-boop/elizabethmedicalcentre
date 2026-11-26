@@ -3,8 +3,11 @@ import { PageHeader, StatTile } from '@/components/dashboard/PageHeader';
 import { can, isClinical, ROLE_LABELS } from '@/lib/auth';
 import { getFinanceSummary } from '@/lib/billing';
 import { sql } from '@/lib/db';
-import { formatIDR } from '@/lib/format';
+import { formatIDR, todayISO } from '@/lib/format';
 import { countLabsToReview } from '@/lib/labs';
+import { CheckInCard } from '@/components/hr/CheckInCard';
+import { getEmployeeByUser, getTodayAttendance } from '@/lib/hr';
+import { clinicTime, weekdayOf } from '@/lib/hr-shared';
 import { getExpectedToday, listPendingRequests } from '@/lib/appointments';
 import { requireStaff } from '@/lib/session';
 
@@ -19,6 +22,9 @@ export default async function DashboardHome({ searchParams }: { searchParams: Pr
   const finance = can(user.role, 'finance') ? await getFinanceSummary() : null;
   const labs = isClinical(user.clinicalRole) ? await countLabsToReview() : null;
   const [expected, requests] = await Promise.all([getExpectedToday(), listPendingRequests()]);
+  const me = await getEmployeeByUser(user.id);
+  const myToday = me ? await getTodayAttendance(me.id) : null;
+  const workingToday = !!me && me.status === 'active' && (me.work_days.includes(weekdayOf(todayISO())) || !!myToday);
   const [clinic] = await sql<{ in_clinic: number; waiting: number; urgent: number; seen_today: number }>`
     SELECT COUNT(*) FILTER (WHERE status IN ('waiting', 'triaged', 'in_consultation'))::int AS in_clinic,
            COUNT(*) FILTER (WHERE status IN ('waiting', 'triaged'))::int AS waiting,
@@ -30,6 +36,17 @@ export default async function DashboardHome({ searchParams }: { searchParams: Pr
     <div className="max-w-6xl">
       <PageHeader eyebrow={ROLE_LABELS[user.role]} title={`Welcome, ${user.name.split(' ')[0]}`} />
       {denied ? <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Your account doesn’t have access to that page.</p> : null}
+
+      {workingToday && me ? (
+        <div className="mb-6">
+          <CheckInCard
+            compact
+            checkedInAt={myToday?.check_in_at ? clinicTime(myToday.check_in_at) : null}
+            checkedOutAt={myToday?.check_out_at ? clinicTime(myToday.check_out_at) : null}
+            shift={`${me.shift_start}–${me.shift_end}`}
+          />
+        </div>
+      ) : null}
 
       <form action="/dashboard/patients" className="mb-8 flex max-w-xl gap-2">
         <input className="input" name="q" placeholder="Find a patient by name, MRN, phone or email" aria-label="Find a patient" />

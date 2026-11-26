@@ -33,6 +33,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { href: '/dashboard/operations/inventory', label: 'Inventory', section: 'Operations' },
     { href: '/dashboard/operations/projects', label: 'Project boards', section: 'Operations' }
   );
+  items.push({ href: '/dashboard/me', label: 'My HR & check-in', section: 'Me' });
+  if (can(user.role, 'hr')) {
+    items.push(
+      { href: '/dashboard/hr', label: 'Overview', section: 'HR' },
+      { href: '/dashboard/hr/staff', label: 'Staff cards', section: 'HR' },
+      { href: '/dashboard/hr/attendance', label: 'Attendance', section: 'HR' },
+      { href: '/dashboard/hr/recruitment', label: 'Recruitment', section: 'HR' }
+    );
+    if (can(user.role, 'payroll')) {
+      items.push({ href: '/dashboard/hr/payroll', label: 'Payroll', section: 'HR' }, { href: '/dashboard/hr/settings', label: 'HR settings', section: 'HR' });
+    }
+  }
   if (can(user.role, 'finance')) {
     items.push(
       { href: '/dashboard/invoices', label: 'Invoices', section: 'Billing' },

@@ -15,7 +15,7 @@ export interface NavItem {
 export function Sidebar({ items, userName, roleLabel, logoutAction }: { items: NavItem[]; userName: string; roleLabel: string; logoutAction: () => Promise<void> }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const isActive = (href: string) => (['/dashboard', '/dashboard/budget', '/dashboard/operations'].includes(href) ? pathname === href : pathname.startsWith(href));
+  const isActive = (href: string) => (['/dashboard', '/dashboard/budget', '/dashboard/operations', '/dashboard/hr'].includes(href) ? pathname === href : pathname.startsWith(href));
 
   return (
     <>

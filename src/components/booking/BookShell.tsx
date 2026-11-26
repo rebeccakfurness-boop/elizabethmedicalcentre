@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Logo } from '@/components/Logo';
 
 /** Branded frame for the public booking pages. */
-export function BookShell({ children, title, lede }: { children: React.ReactNode; title: string; lede?: React.ReactNode }) {
+export function BookShell({ children, title, lede, eyebrow = 'Appointments' }: { children: React.ReactNode; title: string; lede?: React.ReactNode; eyebrow?: string }) {
   return (
     <div className="min-h-screen bg-paper">
       <header className="bg-teal text-cream">
@@ -12,7 +12,7 @@ export function BookShell({ children, title, lede }: { children: React.ReactNode
         </div>
       </header>
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-        <p className="card-title">Appointments</p>
+        <p className="card-title">{eyebrow}</p>
         <h1 className="page-title mt-1">{title}</h1>
         {lede ? <div className="mb-8 mt-2 max-w-2xl text-ink-soft">{lede}</div> : null}
         {children}

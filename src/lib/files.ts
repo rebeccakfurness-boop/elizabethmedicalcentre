@@ -20,6 +20,9 @@ const ALLOWED_TYPES = new Set([
   'text/csv',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  // CVs and contracts
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
 const LOCAL_DIR = path.join(process.cwd(), '.data', 'uploads');
 const blobConfigured = () => !!process.env.BLOB_READ_WRITE_TOKEN;
@@ -31,6 +34,8 @@ export interface StoredFile {
   size_bytes: number;
   family_id: number | null;
   clinical: boolean;
+  hr_only: boolean;
+  employee_id: number | null;
 }
 
 function contentTypeFor(file: File): string {
@@ -39,14 +44,19 @@ function contentTypeFor(file: File): string {
   if (ext === 'csv') return 'text/csv';
   if (ext === 'xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   if (ext === 'pdf') return 'application/pdf';
+  if (ext === 'docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  if (ext === 'doc') return 'application/msword';
   return 'application/octet-stream';
 }
 
-export async function saveUpload(file: File, opts: { folder: string; familyId?: number | null; uploadedBy: number; clinical?: boolean }): Promise<StoredFile> {
+export async function saveUpload(
+  file: File,
+  opts: { folder: string; familyId?: number | null; uploadedBy: number | null; clinical?: boolean; hrOnly?: boolean; employeeId?: number | null }
+): Promise<StoredFile> {
   if (!file || file.size === 0) throw new Error('No file was selected.');
   if (file.size > MAX_UPLOAD_BYTES) throw new Error('That file is too large (4 MB maximum). Try a smaller scan or a photo.');
   const contentType = contentTypeFor(file);
-  if (!ALLOWED_TYPES.has(contentType)) throw new Error('Upload a PDF, photo, CSV or Excel file.');
+  if (!ALLOWED_TYPES.has(contentType)) throw new Error('Upload a PDF, photo, Word, CSV or Excel file.');
 
   const safeName = file.name.replace(/[^\w.\- ]+/g, '_').slice(-120) || 'upload';
   const key = `${opts.folder}/${randomBytes(16).toString('hex')}-${safeName}`;
@@ -64,9 +74,10 @@ export async function saveUpload(file: File, opts: { folder: string; familyId?: 
   }
 
   const rows = await sql<StoredFile>`
-    INSERT INTO files (storage_key, file_name, content_type, size_bytes, family_id, uploaded_by, clinical)
-    VALUES (${storageKey}, ${safeName}, ${contentType}, ${file.size}, ${opts.familyId ?? null}, ${opts.uploadedBy}, ${opts.clinical ?? false})
-    RETURNING id, file_name, content_type, size_bytes, family_id, clinical
+    INSERT INTO files (storage_key, file_name, content_type, size_bytes, family_id, uploaded_by, clinical, hr_only, employee_id)
+    VALUES (${storageKey}, ${safeName}, ${contentType}, ${file.size}, ${opts.familyId ?? null}, ${opts.uploadedBy}, ${opts.clinical ?? false},
+      ${opts.hrOnly ?? false}, ${opts.employeeId ?? null})
+    RETURNING id, file_name, content_type, size_bytes, family_id, clinical, hr_only, employee_id
   `;
   return rows[0];
 }

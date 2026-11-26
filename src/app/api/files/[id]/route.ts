@@ -11,7 +11,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!file) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
 
   let allowed: boolean;
-  if (file.clinical) {
+  if (file.hr_only) {
+    // CVs, ID cards, contracts: HR staff, or the staff member the file belongs to. Not finance.
+    allowed =
+      can(user.role, 'hr') ||
+      (file.employee_id != null && (await sql`SELECT 1 FROM employees WHERE id = ${file.employee_id} AND user_id = ${user.id}`).length > 0);
+  } else if (file.clinical) {
     // Lab reports and referral replies: clinical staff, or the patient's family once a doctor shared it.
     allowed =
       isClinical(user.clinicalRole) ||
